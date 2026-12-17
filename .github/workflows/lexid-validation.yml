@@ -1,7 +1,7 @@
 name: LEXID native validation
 on:
   push:
-    paths: ['.github/workflows/lexid-validation.yml']
+    paths: ['.github/workflows/lexid-validation.yml', 'crates/sculta-core/src/fs_roots.rs']
   workflow_dispatch:
 permissions:
   contents: read
