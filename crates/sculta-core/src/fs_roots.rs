@@ -174,28 +174,16 @@ mod tests {
 
     #[test]
     fn mcp_root_args_reject_unknown_flags() {
+        let tmp = std::env::temp_dir();
+        let dir = tmp.to_str().expect("temporary path must be UTF-8 for test");
+        let root_arg = format!("--root={dir}");
         assert!(parse_mcp_root_args::<&str>(&[], None).unwrap().is_empty());
-        assert_eq!(
-            parse_mcp_root_args(&["--root", "/tmp"], None)
-                .unwrap()
-                .len(),
-            1
-        );
-        assert_eq!(
-            parse_mcp_root_args(&["--root=/tmp", "--root", "/"], None)
-                .unwrap()
-                .len(),
-            2
-        );
-        assert!(parse_mcp_root_args(&["--roots", "/tmp"], None).is_err());
+        assert_eq!(parse_mcp_root_args(&["--root", dir], None).unwrap().len(), 1);
+        assert_eq!(parse_mcp_root_args(&[root_arg.as_str(), "--root", dir], None).unwrap().len(), 2);
+        assert!(parse_mcp_root_args(&["--roots", dir], None).is_err());
         assert!(parse_mcp_root_args(&["--root"], None).is_err());
         assert!(parse_mcp_root_args(&["--root="], None).is_err());
-        assert_eq!(
-            parse_mcp_root_args::<&str>(&[], Some("/tmp".into()))
-                .unwrap()
-                .len(),
-            1
-        );
+        assert_eq!(parse_mcp_root_args::<&str>(&[], Some(dir.into())).unwrap().len(), 1);
     }
 
     #[test]
