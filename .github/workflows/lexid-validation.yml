@@ -1,0 +1,51 @@
+name: LEXID native validation
+on:
+  push:
+    paths: ['.github/workflows/lexid-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --locked --release -p sculta-cli -p sculta-mcp -p sculta-server
+      - run: cargo test --locked --workspace
+      - name: Geometry smoke and timing
+        shell: python
+        run: |
+          import pathlib, subprocess, time, json, statistics, os, shutil
+          out = pathlib.Path("validation")
+          out.mkdir(exist_ok=True)
+          exe = pathlib.Path("target/release/sculta" + (".exe" if os.name == "nt" else "")).resolve()
+          models = {"box":"a = box(4, 2, 0.4)", "flange":"flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))", "cylinder":"a = cyl(0.5, 1)"}
+          results = {}
+          for name, code in models.items():
+              script = out / (name + ".sculta")
+              script.write_text(code, encoding="utf-8")
+              glb = out / (name + ".glb")
+              cmd = [str(exe), "eval", "--strict", "--out", str(glb), str(script)]
+              times = []
+              for i in range(20):
+                  start = time.perf_counter()
+                  subprocess.run(cmd, check=True, capture_output=True)
+                  times.append((time.perf_counter()-start)*1000)
+                  assert glb.read_bytes()[:4] == b"glTF"
+              subprocess.run(cmd[:-1] + ["--render", str(out/(name+".png")), "--draw", str(out/(name+".svg")), str(script)], check=True)
+              results[name] = {"median_ms": statistics.median(times), "samples_ms": times, "glb_bytes": glb.stat().st_size}
+          results["binary_bytes"] = exe.stat().st_size
+          (out/"benchmark.json").write_text(json.dumps(results, indent=2))
+          for name in ["sculta","sculta-mcp","sculta-server"]:
+              shutil.copy2("target/release/"+name+(".exe" if os.name=="nt" else ""), out)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sculta-validation-${{ matrix.os }}
+          path: validation/
