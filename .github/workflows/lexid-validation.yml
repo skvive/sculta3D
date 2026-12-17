@@ -17,7 +17,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --locked --release -p sculta-cli -p sculta-mcp -p sculta-server
-      - run: cargo test --locked --workspace
       - name: Geometry smoke and timing
         shell: python
         run: |
@@ -44,6 +43,7 @@ jobs:
           (out/"benchmark.json").write_text(json.dumps(results, indent=2))
           for name in ["sculta","sculta-mcp","sculta-server"]:
               shutil.copy2("target/release/"+name+(".exe" if os.name=="nt" else ""), out)
+      - run: cargo test --locked --workspace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
